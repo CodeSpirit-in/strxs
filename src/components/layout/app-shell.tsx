@@ -2,12 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
   BookOpen,
   CalendarClock,
-  CheckCircle2,
   Home,
   LogOut,
   Menu,
@@ -73,15 +73,19 @@ export function AppShell({
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:fixed lg:inset-y-0 lg:left-0 border-r border-[#E5EBE5] bg-white z-30">
         <div className="flex h-16 items-center gap-2.5 border-b border-[#E5EBE5] px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#4F9D69] text-white shrink-0">
-            <CheckCircle2 className="h-5 w-5" />
-          </div>
+          <Image
+            src="/icons/icon-192.png"
+            alt="Strxs"
+            width={36}
+            height={36}
+            className="h-9 w-9 rounded-xl shrink-0"
+          />
           <div className="min-w-0">
-            <p className="text-xs font-bold tracking-wide text-[#202820] truncate">
-              CHANGE MYSELF
+            <p className="text-sm font-bold tracking-tight text-[#202820] truncate">
+              Strxs
             </p>
-            <p className="text-[11px] font-medium text-[#4F9D69] tabular-nums">
-              {challengeDuration}-DAY TRACKER
+            <p className="text-[10px] font-medium text-[#4F9D69] truncate">
+              Task Tracker &amp; Efficiency
             </p>
           </div>
         </div>
@@ -164,15 +168,19 @@ export function AppShell({
         {/* Top Bar */}
         <header className="sticky top-0 z-20 flex h-14 sm:h-16 items-center justify-between border-b border-[#E5EBE5] bg-white/95 backdrop-blur px-4 sm:px-6">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#4F9D69] text-white lg:hidden shrink-0">
-              <CheckCircle2 className="h-4 w-4" />
-            </div>
+            <Image
+              src="/icons/icon-192.png"
+              alt="Strxs"
+              width={32}
+              height={32}
+              className="h-8 w-8 rounded-xl lg:hidden shrink-0"
+            />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#202820] truncate lg:hidden">
-                CHANGE MYSELF
+              <p className="text-sm font-bold text-[#202820] truncate lg:hidden">
+                Strxs
               </p>
               <p className="hidden lg:block text-sm font-medium text-[#788378] truncate">
-                {challengeName} ·{" "}
+                <span className="font-semibold text-[#202820]">Strxs</span> – Daily Task Tracker &amp; Increase Efficiency ·{" "}
                 <span className="font-semibold text-[#347A4D] tabular-nums">
                   Day {challengeDay} / {challengeDuration}
                 </span>

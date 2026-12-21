@@ -1,4 +1,4 @@
-const CACHE_NAME = "change-myself-90-v2";
+const CACHE_NAME = "strxs-v3";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
@@ -43,7 +43,7 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("push", (event) => {
   let payload = {
-    title: "CHANGE MYSELF – 90 DAYS",
+    title: "Strxs",
     body: "Time for your scheduled habit.",
     url: "/routine",
     notificationId: null,

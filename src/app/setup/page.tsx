@@ -15,7 +15,7 @@ export default function SetupPage() {
             <CheckCircle2 className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-[#202820]">CHANGE MYSELF – 90 DAYS</h1>
+            <h1 className="text-xl font-bold text-[#202820]">Strxs – Daily Task Tracker &amp; Increase Efficiency</h1>
             <p className="text-sm text-[#788378]">Supabase Backend Setup Required</p>
           </div>
         </div>

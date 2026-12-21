@@ -185,7 +185,7 @@ export async function restartChallengeAction(input: {
     .from("challenges")
     .insert({
       user_id: user.id,
-      name: input.name || current?.name || "CHANGE MYSELF – 90 DAYS",
+      name: input.name || current?.name || "Strxs 90-Day Challenge",
       start_date: todayStr,
       end_date: endDate,
       duration_days: duration,
@@ -487,7 +487,7 @@ export async function rebuildUserPlanAction(input: {
       .from("challenges")
       .insert({
         user_id: user.id,
-        name: current?.name ?? "CHANGE MYSELF – 90 DAYS",
+        name: current?.name ?? "Strxs 90-Day Challenge",
         start_date: todayStr,
         end_date: addDaysToDateStr(todayStr, duration - 1),
         duration_days: duration,

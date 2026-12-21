@@ -99,7 +99,7 @@ export default async function HomePage() {
       userName={ctx.profile.full_name || "Friend"}
       todayStr={ctx.todayStr}
       nowHHMM={getCurrentTimeHHMMInTimezone(ctx.profile.timezone)}
-      challengeName={ctx.activeChallenge?.name ?? "CHANGE MYSELF – 90 DAYS"}
+      challengeName={ctx.activeChallenge?.name ?? "Strxs 90-Day Challenge"}
       dayInfo={dayInfo}
       durationDays={duration}
       occurrences={occurrences as TaskOccurrence[]}

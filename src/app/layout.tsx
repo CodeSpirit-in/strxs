@@ -12,23 +12,25 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "CHANGE MYSELF – 90 DAYS",
-    template: "%s | CHANGE MYSELF – 90 DAYS",
+    default: "Strxs - Daily Task Tracker & Increase Efficiency",
+    template: "%s | Strxs",
   },
   description:
-    "Personal discipline, daily routine, learning tracker, focus timer, 90-day challenge analytics, private journal, and monthly finance tracker.",
+    "Strxs - Daily task tracker & increase efficiency. Build discipline, manage routines, track learning & focus, keep a private journal, and manage monthly expenses.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Change 90",
+    title: "Strxs",
   },
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "any" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       { url: "/icons/icon-192.svg", type: "image/svg+xml" },
     ],
+    shortcut: ["/favicon.ico"],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };

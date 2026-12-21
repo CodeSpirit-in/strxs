@@ -114,7 +114,7 @@ export function SettingsWorkspace({
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Challenge settings
-  const [cName, setCName] = useState(activeChallenge?.name ?? "CHANGE MYSELF – 90 DAYS");
+  const [cName, setCName] = useState(activeChallenge?.name ?? "Strxs 90-Day Challenge");
   const [cDesc, setCDesc] = useState(activeChallenge?.description ?? "");
   const [cStart, setCStart] = useState(activeChallenge?.start_date ?? new Date().toISOString().slice(0, 10));
   const [cDuration, setCDuration] = useState(activeChallenge?.duration_days ?? 90);

@@ -82,7 +82,7 @@ export async function GET(request: Request) {
 
   const payload = {
     exported_at: new Date().toISOString(),
-    app: "CHANGE MYSELF – 90 DAYS",
+    app: "Strxs - Daily Task Tracker & Increase Efficiency",
     profile: profile.data,
     challenges: challenges.data ?? [],
     task_categories: categories.data ?? [],

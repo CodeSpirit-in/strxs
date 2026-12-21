@@ -95,7 +95,7 @@ export function OnboardingWizard({
 
   const [form, setForm] = useState({
     full_name: initialName || "",
-    challenge_name: "CHANGE MYSELF – 90 DAYS",
+    challenge_name: "Strxs 90-Day Challenge",
     start_date: defaultStartDate,
     duration_days: 90,
     timezone: defaultTimezone || "Asia/Kolkata",

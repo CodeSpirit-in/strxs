@@ -17,7 +17,7 @@ export default async function AuthenticatedAppLayout({ children }: { children: R
       userName={ctx.profile.full_name}
       userEmail={ctx.email}
       timezone={ctx.profile.timezone || "Asia/Kolkata"}
-      challengeName={ctx.activeChallenge?.name ?? "CHANGE MYSELF – 90 DAYS"}
+      challengeName={ctx.activeChallenge?.name ?? "Strxs 90-Day Challenge"}
       challengeDay={dayInfo.currentDay}
       challengeDuration={duration}
     >

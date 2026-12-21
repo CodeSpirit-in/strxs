@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "CHANGE MYSELF – 90 DAYS",
-  "short_name": "Change 90",
-  "description": "Personal discipline, daily routine, learning tracker, 90-day challenge, journal, and monthly finance tracker.",
+  "name": "Strxs - Daily Task Tracker & Increase Efficiency",
+  "short_name": "Strxs",
+  "description": "Strxs - Daily task tracker & increase efficiency. Discipline, daily routines, learning, focus timer, journal, and monthly finance tracker.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
