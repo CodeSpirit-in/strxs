@@ -71,7 +71,7 @@ In **Supabase Dashboard → Authentication → URL Configuration**:
 npm run dev
 ```
 
-Open `http://localhost:3000`. If Supabase env vars are not yet configured, the app transparently redirects to `/setup` with setup instructions instead of faking a connection.
+Open `http://localhost:3000` (if Supabase environment variables are missing, requests return a generic `503` configuration error instead of exposing setup details).
 
 ---
 

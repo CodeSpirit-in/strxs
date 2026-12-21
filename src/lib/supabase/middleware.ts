@@ -8,7 +8,6 @@ const PUBLIC_PATHS = [
   "/forgot-password",
   "/reset-password",
   "/auth/callback",
-  "/setup",
 ];
 
 function isPublicPath(pathname: string): boolean {
@@ -34,14 +33,14 @@ export async function updateSession(request: NextRequest) {
       pathname.startsWith("/icons") ||
       pathname.startsWith("/api/") ||
       pathname === "/manifest.json" ||
-      pathname === "/sw.js" ||
-      pathname === "/setup"
+      pathname === "/sw.js"
     ) {
       return NextResponse.next({ request });
     }
-    const setupUrl = request.nextUrl.clone();
-    setupUrl.pathname = "/setup";
-    return NextResponse.redirect(setupUrl);
+    return new NextResponse(
+      "Service configuration error. Missing required Supabase environment variables.",
+      { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }
+    );
   }
 
   let supabaseResponse = NextResponse.next({ request });
