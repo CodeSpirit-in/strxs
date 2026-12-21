@@ -30,10 +30,12 @@ const STATUS_OPTIONS: Array<{ value: TaskStatus; label: string }> = [
 function OccurrenceActionForm({
   occurrence,
   onClose,
+  onOptimisticUpdate,
   onUpdated,
 }: {
   occurrence: TaskOccurrence;
   onClose: () => void;
+  onOptimisticUpdate?: (occId: string, patch: Partial<TaskOccurrence>) => void;
   onUpdated?: () => void;
 }) {
   const [status, setStatus] = useState<TaskStatus>(
@@ -58,23 +60,42 @@ function OccurrenceActionForm({
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    const patch: Partial<TaskOccurrence> = {
+      status,
+      completed_at: status === "completed" ? new Date().toISOString() : null,
+      actual_duration_minutes: actualDuration ? Number(actualDuration) : null,
+      actual_time_value: actualTime || null,
+      phone_free_maintained: showPhoneFree ? phoneFree : null,
+      notes: notes.trim() || null,
+    };
+
+    // Instant UI reflection + close dialog immediately (no spinner wait!)
+    onOptimisticUpdate?.(occurrence.id, patch);
+    onClose();
     setSaving(true);
     try {
       const res = await updateOccurrenceStatusAction({
         occurrence_id: occurrence.id,
         status,
-        actual_duration_minutes: actualDuration ? Number(actualDuration) : null,
-        actual_time_value: actualTime || null,
-        phone_free_maintained: showPhoneFree ? phoneFree : null,
-        notes: notes.trim() || null,
+        actual_duration_minutes: patch.actual_duration_minutes ?? null,
+        actual_time_value: patch.actual_time_value ?? null,
+        phone_free_maintained: patch.phone_free_maintained ?? null,
+        notes: patch.notes ?? null,
         source: "manual",
       });
       if (!res.ok) {
+        onOptimisticUpdate?.(occurrence.id, {
+          status: occurrence.status,
+          completed_at: occurrence.completed_at,
+          actual_duration_minutes: occurrence.actual_duration_minutes,
+          actual_time_value: occurrence.actual_time_value,
+          phone_free_maintained: occurrence.phone_free_maintained,
+          notes: occurrence.notes,
+        });
         toast.error(res.error);
         return;
       }
-      toast.success(`Marked "${occurrence.title_snapshot}" as ${status.replace("_", " ")}.`);
-      onClose();
+      toast.success(`Saved "${occurrence.title_snapshot}" (${status.replace("_", " ")}).`);
       onUpdated?.();
     } finally {
       setSaving(false);
@@ -166,10 +187,12 @@ function OccurrenceActionForm({
 export function OccurrenceActionDialog({
   occurrence,
   onOpenChange,
+  onOptimisticUpdate,
   onUpdated,
 }: {
   occurrence: TaskOccurrence | null;
   onOpenChange: (open: boolean) => void;
+  onOptimisticUpdate?: (occId: string, patch: Partial<TaskOccurrence>) => void;
   onUpdated?: () => void;
 }) {
   return (
@@ -186,6 +209,7 @@ export function OccurrenceActionDialog({
             key={`${occurrence.id}-${occurrence.updated_at}`}
             occurrence={occurrence}
             onClose={() => onOpenChange(false)}
+            onOptimisticUpdate={onOptimisticUpdate}
             onUpdated={onUpdated}
           />
         )}

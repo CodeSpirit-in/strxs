@@ -230,7 +230,7 @@ export async function updateOccurrenceStatusAction(input: unknown): Promise<Acti
 
   const { data: existing, error: fetchErr } = await supabase
     .from("task_occurrences")
-    .select("*")
+    .select("id,task_id,task_date,status,actual_duration_minutes")
     .eq("id", data.occurrence_id)
     .eq("user_id", user.id)
     .single();

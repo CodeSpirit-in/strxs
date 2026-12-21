@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import { updateOccurrenceStatusAction } from "@/actions/tasks";
 import { formatDateDisplay, formatTime12h, timeToMinutes } from "@/lib/date";
 import { formatCurrency, formatMinutesCompact } from "@/lib/utils";
-import type { TaskCategory, TaskOccurrence } from "@/types/database";
+import type { TaskCategory, TaskOccurrence, TaskStatus } from "@/types/database";
 import { PageTabsBar } from "@/components/shared/page-tabs";
 import { StatCard } from "@/components/shared/stat-card";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -94,20 +94,68 @@ export function HomeDashboard({
   currencySymbol: string;
 }) {
   const router = useRouter();
+  const [, startRefresh] = useTransition();
   const [activeTab, setActiveTab] = useState("overview");
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [editingOcc, setEditingOcc] = useState<TaskOccurrence | null>(null);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [overrides, setOverrides] = useState<Record<string, Partial<TaskOccurrence>>>({});
+  const reqSeqRef = useRef<Record<string, number>>({});
+
+  // Merge server occurrences with instant client-side optimistic overrides
+  const liveOccurrences = useMemo(
+    () =>
+      occurrences.map((o) => {
+        const patch = overrides[o.id];
+        return patch ? { ...o, ...patch } : o;
+      }),
+    [occurrences, overrides]
+  );
+
+  // Recalculate KPI metrics & progress bars instantaneously (0ms)
+  const liveMetrics = useMemo(() => {
+    if (Object.keys(overrides).length === 0) return metrics;
+    const total = liveOccurrences.length;
+    const completed = liveOccurrences.filter((o) => o.status === "completed").length;
+    const inProgress = liveOccurrences.filter((o) => o.status === "in_progress").length;
+    const missed = liveOccurrences.filter((o) => o.status === "missed").length;
+    const skipped = liveOccurrences.filter((o) => o.status === "skipped").length;
+    const upcoming = liveOccurrences.filter((o) => o.status === "upcoming").length;
+    const pct = (arr: TaskOccurrence[]) =>
+      arr.length === 0
+        ? 0
+        : Math.round((arr.filter((o) => o.status === "completed").length / arr.length) * 100);
+    return {
+      total,
+      completed,
+      inProgress,
+      missed,
+      skipped,
+      upcoming,
+      completionRate: total === 0 ? 0 : Math.round((completed / total) * 100),
+      disciplineRate: pct(
+        liveOccurrences.filter(
+          (o) =>
+            o.category_group_snapshot === "discipline" ||
+            o.category_group_snapshot === "personal"
+        )
+      ),
+      learningRate: pct(liveOccurrences.filter((o) => o.category_group_snapshot === "learning")),
+      fitnessRate: pct(liveOccurrences.filter((o) => o.category_group_snapshot === "fitness")),
+      meditationRate: pct(
+        liveOccurrences.filter((o) => o.category_group_snapshot === "meditation")
+      ),
+    };
+  }, [liveOccurrences, metrics, overrides]);
 
   const nowMins = timeToMinutes(nowHHMM) ?? 0;
 
-  const pendingOccurrences = occurrences.filter(
+  const pendingOccurrences = liveOccurrences.filter(
     (o) => o.status === "upcoming" || o.status === "in_progress"
   );
-  const criticalPendingToday = occurrences.filter(
+  const criticalPendingToday = liveOccurrences.filter(
     (o) => o.is_streak_critical_snapshot && o.status !== "completed"
   );
-  const missedOrOverdue = occurrences.filter((o) => {
+  const missedOrOverdue = liveOccurrences.filter((o) => {
     if (o.status === "missed") return true;
     if (o.status === "upcoming" && o.scheduled_end_time) {
       const endM = timeToMinutes(o.scheduled_end_time);
@@ -139,28 +187,74 @@ export function HomeDashboard({
   const budgetPct = monthlyBudget > 0 ? Math.min(100, Math.round((monthExpense / monthlyBudget) * 100)) : 0;
   const isOverBudget = monthlyBudget > 0 && monthExpense > monthlyBudget;
 
-  async function toggleQuickComplete(occ: TaskOccurrence) {
-    setTogglingId(occ.id);
-    const nextStatus = occ.status === "completed" ? "upcoming" : "completed";
-    try {
-      const res = await updateOccurrenceStatusAction({
-        occurrence_id: occ.id,
-        status: nextStatus,
-        source: "manual",
+  function applyOptimisticPatch(id: string, patch: Partial<TaskOccurrence>) {
+    setOverrides((prev) => ({ ...prev, [id]: { ...(prev[id] ?? {}), ...patch } }));
+  }
+
+  function clearOverrideIfLatest(id: string, seq: number) {
+    if (reqSeqRef.current[id] !== seq) return;
+    setOverrides((prev) => {
+      if (!(id in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
+  }
+
+  async function setOccurrenceStatusInstant(occ: TaskOccurrence, nextStatus: TaskStatus) {
+    const seq = (reqSeqRef.current[occ.id] ?? 0) + 1;
+    reqSeqRef.current[occ.id] = seq;
+    const prevPatch = overrides[occ.id];
+    const previousStatus = occ.status;
+
+    // 1. Instant 0ms UI flip (checkbox, strikethrough, KPIs, progress bars, streak watch)
+    applyOptimisticPatch(occ.id, {
+      status: nextStatus,
+      completed_at: nextStatus === "completed" ? new Date().toISOString() : null,
+    });
+
+    if (nextStatus === "completed") {
+      toast.success(`Completed "${occ.title_snapshot}"`, {
+        duration: 3000,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            void setOccurrenceStatusInstant({ ...occ, status: nextStatus }, previousStatus);
+          },
+        },
       });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(
-        nextStatus === "completed"
-          ? `Completed "${occ.title_snapshot}"`
-          : `Reopened "${occ.title_snapshot}"`
-      );
-      router.refresh();
-    } finally {
-      setTogglingId(null);
     }
+
+    // 2. Persist in background; rollback ONLY on error if this is still the latest click
+    const res = await updateOccurrenceStatusAction({
+      occurrence_id: occ.id,
+      status: nextStatus,
+      source: "manual",
+    });
+
+    if (!res.ok) {
+      if (reqSeqRef.current[occ.id] === seq) {
+        setOverrides((prev) => {
+          const copy = { ...prev };
+          if (prevPatch) copy[occ.id] = prevPatch;
+          else delete copy[occ.id];
+          return copy;
+        });
+        toast.error(res.error || "Could not sync task status. Reverted.");
+      }
+      return;
+    }
+
+    // 3. Revalidate server data silently; clear override once transition settles
+    startRefresh(() => {
+      router.refresh();
+    });
+    window.setTimeout(() => clearOverrideIfLatest(occ.id, seq), 2500);
+  }
+
+  function toggleQuickComplete(occ: TaskOccurrence) {
+    const nextStatus: TaskStatus = occ.status === "completed" ? "upcoming" : "completed";
+    void setOccurrenceStatusInstant(occ, nextStatus);
   }
 
   function renderTaskRow(occ: TaskOccurrence) {
@@ -180,7 +274,6 @@ export function HomeDashboard({
         <div className="pt-0.5">
           <Checkbox
             checked={occ.status === "completed"}
-            disabled={togglingId === occ.id}
             onCheckedChange={() => toggleQuickComplete(occ)}
             aria-label={`Mark ${occ.title_snapshot} complete`}
           />
@@ -271,14 +364,14 @@ export function HomeDashboard({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard
           label="Today's Routine"
-          value={`${metrics.completionRate}%`}
-          sublabel={`${metrics.completed}/${metrics.total} tasks completed`}
+          value={`${liveMetrics.completionRate}%`}
+          sublabel={`${liveMetrics.completed}/${liveMetrics.total} tasks completed`}
           icon={<CheckCircle2 className="h-4.5 w-4.5" />}
         />
         <StatCard
           label="Personal Discipline"
-          value={`${metrics.disciplineRate}%`}
-          sublabel={`Fitness ${metrics.fitnessRate}% · Meditation ${metrics.meditationRate}%`}
+          value={`${liveMetrics.disciplineRate}%`}
+          sublabel={`Fitness ${liveMetrics.fitnessRate}% · Meditation ${liveMetrics.meditationRate}%`}
           icon={<ShieldCheck className="h-4.5 w-4.5" />}
         />
         <StatCard
@@ -373,7 +466,6 @@ export function HomeDashboard({
                         <Button
                           size="sm"
                           onClick={() => toggleQuickComplete(currentActivity)}
-                          disabled={togglingId === currentActivity.id}
                         >
                           <CheckCircle2 className="h-4 w-4" />
                           Mark done
@@ -413,7 +505,7 @@ export function HomeDashboard({
                 </Button>
               </CardHeader>
               <CardContent className="space-y-2">
-                {occurrences.length === 0 ? (
+                {liveOccurrences.length === 0 ? (
                   <EmptyState
                     icon={<Clock className="h-5 w-5" />}
                     title="No tasks scheduled today"
@@ -425,11 +517,11 @@ export function HomeDashboard({
                     }
                   />
                 ) : (
-                  occurrences.slice(0, 8).map(renderTaskRow)
+                  liveOccurrences.slice(0, 8).map(renderTaskRow)
                 )}
-                {occurrences.length > 8 && (
+                {liveOccurrences.length > 8 && (
                   <Button variant="outline" size="sm" className="w-full" onClick={() => setActiveTab("tasks")}>
-                    View all {occurrences.length} tasks
+                    View all {liveOccurrences.length} tasks
                   </Button>
                 )}
               </CardContent>
@@ -445,11 +537,11 @@ export function HomeDashboard({
               </CardHeader>
               <CardContent className="space-y-3.5">
                 {[
-                  { label: "Overall routine", value: metrics.completionRate },
-                  { label: "Personal discipline (P1–P5)", value: metrics.disciplineRate },
-                  { label: "Learning (S1–S4)", value: metrics.learningRate },
-                  { label: "Fitness & food (P4)", value: metrics.fitnessRate },
-                  { label: "Meditation (S5)", value: metrics.meditationRate },
+                  { label: "Overall routine", value: liveMetrics.completionRate },
+                  { label: "Personal discipline (P1–P5)", value: liveMetrics.disciplineRate },
+                  { label: "Learning (S1–S4)", value: liveMetrics.learningRate },
+                  { label: "Fitness & food (P4)", value: liveMetrics.fitnessRate },
+                  { label: "Meditation (S5)", value: liveMetrics.meditationRate },
                 ].map((bar) => (
                   <div key={bar.label} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
@@ -522,7 +614,7 @@ export function HomeDashboard({
             <div>
               <CardTitle>Complete Daily Checklist</CardTitle>
               <CardDescription>
-                {metrics.completed} done · {metrics.upcoming} upcoming · {metrics.missed} missed
+                {liveMetrics.completed} done · {liveMetrics.upcoming} upcoming · {liveMetrics.missed} missed
               </CardDescription>
             </div>
             <Button size="sm" onClick={() => setTaskDialogOpen(true)}>
@@ -530,14 +622,14 @@ export function HomeDashboard({
             </Button>
           </CardHeader>
           <CardContent className="space-y-2">
-            {occurrences.length === 0 ? (
+            {liveOccurrences.length === 0 ? (
               <EmptyState
                 icon={<CheckCircle2 className="h-5 w-5" />}
                 title="No tasks yet"
                 description="Add your first daily task or adjust recurrence in My Routine."
               />
             ) : (
-              occurrences.map(renderTaskRow)
+              liveOccurrences.map(renderTaskRow)
             )}
           </CardContent>
         </Card>
@@ -623,7 +715,8 @@ export function HomeDashboard({
       <OccurrenceActionDialog
         occurrence={editingOcc}
         onOpenChange={(open) => !open && setEditingOcc(null)}
-        onUpdated={() => router.refresh()}
+        onOptimisticUpdate={(occId, patch) => applyOptimisticPatch(occId, patch)}
+        onUpdated={() => startRefresh(() => router.refresh())}
       />
     </div>
   );

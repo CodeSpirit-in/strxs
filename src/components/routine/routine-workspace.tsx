@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -37,6 +37,7 @@ import type {
   TaskCategory,
   TaskCompletionLog,
   TaskOccurrence,
+  TaskStatus,
 } from "@/types/database";
 import { PageTabsBar } from "@/components/shared/page-tabs";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -79,17 +80,29 @@ export function RoutineWorkspace({
   completionLogs: TaskCompletionLog[];
 }) {
   const router = useRouter();
+  const [, startRefresh] = useTransition();
   const [activeTab, setActiveTab] = useState(initialTab);
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editingOcc, setEditingOcc] = useState<TaskOccurrence | null>(null);
   const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [overrides, setOverrides] = useState<Record<string, Partial<TaskOccurrence>>>({});
+  const reqSeqRef = useRef<Record<string, number>>({});
+
+  const liveOccurrences = useMemo(
+    () =>
+      occurrences.map((o) => {
+        const patch = overrides[o.id];
+        return patch ? { ...o, ...patch } : o;
+      }),
+    [occurrences, overrides]
+  );
 
   const isToday = selectedDate === todayStr;
   const nowMins = timeToMinutes(nowHHMM) ?? 0;
 
-  const sortedOccurrences = [...occurrences].sort((a, b) => {
+  const sortedOccurrences = [...liveOccurrences].sort((a, b) => {
     const am = timeToMinutes(a.scheduled_start_time) ?? 9999;
     const bm = timeToMinutes(b.scheduled_start_time) ?? 9999;
     return am - bm;
@@ -135,19 +148,70 @@ export function RoutineWorkspace({
     router.push(`/routine?date=${dateStr}&tab=${activeTab}`);
   }
 
-  async function toggleComplete(occ: TaskOccurrence) {
-    const nextStatus = occ.status === "completed" ? "upcoming" : "completed";
+  function applyOptimisticPatch(id: string, patch: Partial<TaskOccurrence>) {
+    setOverrides((prev) => ({ ...prev, [id]: { ...(prev[id] ?? {}), ...patch } }));
+  }
+
+  async function setOccurrenceStatusInstant(occ: TaskOccurrence, nextStatus: TaskStatus) {
+    const seq = (reqSeqRef.current[occ.id] ?? 0) + 1;
+    reqSeqRef.current[occ.id] = seq;
+    const prevPatch = overrides[occ.id];
+    const previousStatus = occ.status;
+
+    applyOptimisticPatch(occ.id, {
+      status: nextStatus,
+      completed_at: nextStatus === "completed" ? new Date().toISOString() : null,
+    });
+
+    if (nextStatus === "completed") {
+      toast.success(`Completed "${occ.title_snapshot}"`, {
+        duration: 3000,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            void setOccurrenceStatusInstant({ ...occ, status: nextStatus }, previousStatus);
+          },
+        },
+      });
+    }
+
     const res = await updateOccurrenceStatusAction({
       occurrence_id: occ.id,
       status: nextStatus,
       source: "manual",
     });
+
     if (!res.ok) {
-      toast.error(res.error);
+      if (reqSeqRef.current[occ.id] === seq) {
+        setOverrides((prev) => {
+          const copy = { ...prev };
+          if (prevPatch) copy[occ.id] = prevPatch;
+          else delete copy[occ.id];
+          return copy;
+        });
+        toast.error(res.error || "Could not update task. Reverted.");
+      }
       return;
     }
-    toast.success(nextStatus === "completed" ? "Marked complete!" : "Marked upcoming.");
-    router.refresh();
+
+    startRefresh(() => {
+      router.refresh();
+    });
+    window.setTimeout(() => {
+      if (reqSeqRef.current[occ.id] === seq) {
+        setOverrides((prev) => {
+          if (!(occ.id in prev)) return prev;
+          const copy = { ...prev };
+          delete copy[occ.id];
+          return copy;
+        });
+      }
+    }, 2500);
+  }
+
+  function toggleComplete(occ: TaskOccurrence) {
+    const nextStatus: TaskStatus = occ.status === "completed" ? "upcoming" : "completed";
+    void setOccurrenceStatusInstant(occ, nextStatus);
   }
 
   async function handleDuplicate(taskId: string) {
@@ -729,7 +793,8 @@ export function RoutineWorkspace({
       <OccurrenceActionDialog
         occurrence={editingOcc}
         onOpenChange={(open) => !open && setEditingOcc(null)}
-        onUpdated={() => router.refresh()}
+        onOptimisticUpdate={(occId, patch) => applyOptimisticPatch(occId, patch)}
+        onUpdated={() => startRefresh(() => router.refresh())}
       />
       <ConfirmDialog
         open={Boolean(deletingTaskId)}
