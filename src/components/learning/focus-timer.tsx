@@ -12,6 +12,7 @@ import {
   startFocusSessionAction,
 } from "@/actions/learning";
 import { formatSecondsClock, formatMinutesCompact } from "@/lib/utils";
+import { loadAlarmPreferences, playSelectedAlarm, stopAlarm } from "@/lib/alarm-sounds";
 import type { FocusSession, SessionType, TaskOccurrence } from "@/types/database";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,7 @@ export function FocusTimerPanel({
   const clientKeyRef = useRef<string>(generateKey());
   const sessionStartTickRef = useRef<number>(0);
   const baseSecondsRef = useRef<number>(initialActiveSession?.accumulated_seconds ?? 0);
+  const alarmFiredForSessionRef = useRef<string | null>(null);
 
   // Crash/close recovery: avoid counting long closed-browser idle gaps as active study time
   useEffect(() => {
@@ -134,6 +136,26 @@ export function FocusTimerPanel({
       const delta = Math.floor((Date.now() - sessionStartTickRef.current) / 1000);
       const next = baseSecondsRef.current + Math.max(0, delta);
       setElapsedSeconds(next);
+
+      // Ring user's selected/custom alarm once when focus target is reached
+      if (
+        next >= session.target_seconds &&
+        alarmFiredForSessionRef.current !== session.id
+      ) {
+        alarmFiredForSessionRef.current = session.id;
+        const ap = loadAlarmPreferences();
+        if (ap.enabledForTimer) {
+          void playSelectedAlarm({ loop: true });
+          toast.success(`Target reached for "${session.title}"!`, {
+            duration: 20000,
+            action: {
+              label: "Stop Alarm",
+              onClick: () => stopAlarm(),
+            },
+          });
+        }
+      }
+
       try {
         window.localStorage.setItem(
           HEARTBEAT_KEY,
@@ -222,6 +244,7 @@ export function FocusTimerPanel({
 
   async function handleStopAndSave() {
     if (!session) return;
+    stopAlarm();
     setBusy(true);
     try {
       const res = await completeFocusSessionAction({
@@ -250,6 +273,7 @@ export function FocusTimerPanel({
 
   async function handleAbandon() {
     if (!session) return;
+    stopAlarm();
     setBusy(true);
     try {
       await abandonFocusSessionAction(session.id);

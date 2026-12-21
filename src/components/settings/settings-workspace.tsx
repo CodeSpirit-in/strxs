@@ -37,6 +37,7 @@ import type {
   TaskCategory,
 } from "@/types/database";
 import { PlanRulesPanel } from "./plan-rules-panel";
+import { AlarmSoundStudio } from "./alarm-sound-studio";
 import { PageTabsBar } from "@/components/shared/page-tabs";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -619,6 +620,7 @@ export function SettingsWorkspace({
 
       {activeTab === "notifications" && (
         <div className="space-y-4">
+          <AlarmSoundStudio />
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
