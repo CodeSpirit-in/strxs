@@ -235,12 +235,46 @@ export async function deleteCustomAlarm(id: string): Promise<void> {
 // ============================================================================
 // Web Audio API Synthesizers (100% Original & Copyright-Free, Works Offline)
 // ============================================================================
+export interface AlarmRingingState {
+  ringing: boolean;
+  label: string;
+  endsAt: number | null;
+}
+
+const DEFAULT_MAX_RING_MS = 60_000; // 1 minute auto-stop if not muted manually
+
 let activeAudioCtx: AudioContext | null = null;
 let activeLoopTimer: number | null = null;
+let activeAutoStopTimer: number | null = null;
 let activeHtmlAudio: HTMLAudioElement | null = null;
 let activeObjectUrl: string | null = null;
+let ringingState: AlarmRingingState = { ringing: false, label: "", endsAt: null };
+const stateListeners = new Set<(state: AlarmRingingState) => void>();
+
+function emitState(next: AlarmRingingState) {
+  ringingState = next;
+  for (const listener of stateListeners) {
+    listener(next);
+  }
+}
+
+export function getAlarmRingingState(): AlarmRingingState {
+  return ringingState;
+}
+
+export function subscribeAlarmState(listener: (state: AlarmRingingState) => void): () => void {
+  stateListeners.add(listener);
+  listener(ringingState);
+  return () => {
+    stateListeners.delete(listener);
+  };
+}
 
 export function stopAlarm(): void {
+  if (activeAutoStopTimer !== null) {
+    window.clearTimeout(activeAutoStopTimer);
+    activeAutoStopTimer = null;
+  }
   if (activeLoopTimer !== null) {
     window.clearInterval(activeLoopTimer);
     activeLoopTimer = null;
@@ -257,6 +291,9 @@ export function stopAlarm(): void {
   if (activeObjectUrl) {
     URL.revokeObjectURL(activeObjectUrl);
     activeObjectUrl = null;
+  }
+  if (ringingState.ringing) {
+    emitState({ ringing: false, label: "", endsAt: null });
   }
 }
 
@@ -326,6 +363,8 @@ export async function playSelectedAlarm(options?: {
   idOverride?: string;
   volumeOverride?: number;
   loop?: boolean;
+  maxDurationMs?: number;
+  label?: string;
 }): Promise<boolean> {
   if (typeof window === "undefined") return false;
   stopAlarm();
@@ -334,6 +373,8 @@ export async function playSelectedAlarm(options?: {
   const id = options?.idOverride ?? prefs.selectedId;
   const volume = Math.max(0, Math.min(1, options?.volumeOverride ?? prefs.volume));
   const shouldLoop = options?.loop ?? false;
+  const maxMs = shouldLoop ? (options?.maxDurationMs ?? DEFAULT_MAX_RING_MS) : 0;
+  const label = options?.label ?? "Alarm ringing";
 
   if (id.startsWith("custom:")) {
     const customId = id.slice("custom:".length);
@@ -350,6 +391,10 @@ export async function playSelectedAlarm(options?: {
       };
       try {
         await audio.play();
+        if (shouldLoop) {
+          emitState({ ringing: true, label, endsAt: Date.now() + maxMs });
+          activeAutoStopTimer = window.setTimeout(() => stopAlarm(), maxMs);
+        }
         return true;
       } catch {
         stopAlarm();
@@ -379,12 +424,14 @@ export async function playSelectedAlarm(options?: {
     }
     const intervalMs = triggerBuiltInPattern(builtInId, ctx, master);
     if (shouldLoop) {
+      emitState({ ringing: true, label, endsAt: Date.now() + maxMs });
       activeLoopTimer = window.setInterval(() => {
         if (!activeAudioCtx) return;
         triggerBuiltInPattern(builtInId, activeAudioCtx, master);
       }, intervalMs);
+      activeAutoStopTimer = window.setTimeout(() => stopAlarm(), maxMs);
     } else {
-      window.setTimeout(() => {
+      activeAutoStopTimer = window.setTimeout(() => {
         if (activeAudioCtx === ctx) stopAlarm();
       }, intervalMs + 400);
     }

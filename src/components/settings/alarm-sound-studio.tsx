@@ -12,6 +12,7 @@ import {
   saveAlarmPreferences,
   saveCustomAlarmFile,
   stopAlarm,
+  subscribeAlarmState,
   type AlarmPreferences,
   type CustomAlarmMeta,
 } from "@/lib/alarm-sounds";
@@ -39,8 +40,14 @@ export function AlarmSoundStudio() {
     listCustomAlarms().then((rows) => {
       if (active) setCustomSounds(rows);
     });
+    const unsub = subscribeAlarmState((st) => {
+      if (!st.ringing) {
+        setPlayingId((curr) => (curr === "test-loop" ? null : curr));
+      }
+    });
     return () => {
       active = false;
+      unsub();
       stopAlarm();
     };
   }, []);
@@ -301,9 +308,28 @@ export function AlarmSoundStudio() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => handlePreview(prefs.selectedId)}
+              onClick={() => {
+                if (playingId === "test-loop") {
+                  stopAlarm();
+                  setPlayingId(null);
+                  return;
+                }
+                setPlayingId("test-loop");
+                void playSelectedAlarm({
+                  idOverride: prefs.selectedId,
+                  volumeOverride: prefs.volume,
+                  loop: true,
+                  maxDurationMs: 60_000,
+                  label: "Alarm Test (1 min max)",
+                }).then((ok) => {
+                  if (!ok) {
+                    setPlayingId(null);
+                    toast.error("Tap anywhere once to enable browser audio playback.");
+                  }
+                });
+              }}
             >
-              Test Alarm
+              {playingId === "test-loop" ? "Mute Test" : "Test Alarm"}
             </Button>
           </div>
 
@@ -328,9 +354,9 @@ export function AlarmSoundStudio() {
           </div>
 
           <p className="text-[11px] text-[#788378] leading-relaxed">
-            Note: Custom uploaded alarms play reliably on your Focus Timer and while the app is open
-            on Chrome/phone. When the browser is completely closed, background OS push alerts use
-            your device&apos;s default notification sound (browser security restriction).
+            Alarms ring continuously until you tap <strong>Mute</strong>, and auto-stop after{" "}
+            <strong>1 minute</strong> if untouched. When the browser is completely closed, OS push
+            alerts use your device&apos;s default notification sound (browser security restriction).
           </p>
         </div>
       </CardContent>

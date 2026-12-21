@@ -21,6 +21,7 @@ import { logoutAction } from "@/actions/auth";
 import { NotificationBell } from "./notification-bell";
 import { PwaInstallButton } from "@/components/shared/pwa-install-prompt";
 import { ActiveReminderMonitor } from "@/components/shared/active-reminder-monitor";
+import { GlobalAlarmBanner } from "@/components/shared/global-alarm-banner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const NAV_ITEMS = [
@@ -68,6 +69,7 @@ export function AppShell({
   return (
     <div className="min-h-screen bg-[#F7FAF7] text-[#202820] flex">
       <ActiveReminderMonitor userId={userId} timezone={timezone} />
+      <GlobalAlarmBanner />
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:fixed lg:inset-y-0 lg:left-0 border-r border-[#E5EBE5] bg-white z-30">
         <div className="flex h-16 items-center gap-2.5 border-b border-[#E5EBE5] px-5">

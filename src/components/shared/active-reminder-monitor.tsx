@@ -64,18 +64,18 @@ export function ActiveReminderMonitor({ userId, timezone }: { userId: string; ti
             const key = `${todayStr}:${occ.id}`;
             if (fired.has(key)) continue;
             markFired(key);
-            await playSelectedAlarm({ loop: false });
-            toast(
-              occ.is_private ? "Personal Discipline Reminder" : `Time for: ${occ.title_snapshot}`,
-              {
-                description: "Scheduled task reminder",
-                duration: 15000,
-                action: {
-                  label: "Stop Sound",
-                  onClick: () => stopAlarm(),
-                },
-              }
-            );
+            const label = occ.is_private
+              ? "Personal Discipline Reminder"
+              : `Time for: ${occ.title_snapshot}`;
+            await playSelectedAlarm({ loop: true, maxDurationMs: 60_000, label });
+            toast(label, {
+              description: "Rings for up to 1 min until you tap Mute.",
+              duration: 60_000,
+              action: {
+                label: "Mute",
+                onClick: () => stopAlarm(),
+              },
+            });
             break;
           }
         }

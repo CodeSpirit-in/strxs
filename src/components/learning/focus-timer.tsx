@@ -145,11 +145,16 @@ export function FocusTimerPanel({
         alarmFiredForSessionRef.current = session.id;
         const ap = loadAlarmPreferences();
         if (ap.enabledForTimer) {
-          void playSelectedAlarm({ loop: true });
+          void playSelectedAlarm({
+            loop: true,
+            maxDurationMs: 60_000,
+            label: `Focus complete: ${session.title}`,
+          });
           toast.success(`Target reached for "${session.title}"!`, {
-            duration: 20000,
+            description: "Rings for up to 1 min until you tap Mute.",
+            duration: 60_000,
             action: {
-              label: "Stop Alarm",
+              label: "Mute",
               onClick: () => stopAlarm(),
             },
           });
