@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="108" fill="#4F9D69"/>
+  <rect x="64" y="64" width="384" height="384" rx="76" fill="#EAF5EC"/>
+  <path d="M166 264l58 58 122-128" fill="none" stroke="#347A4D" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="256" y="404" font-family="system-ui, -apple-system, sans-serif" font-size="58" font-weight="700" fill="#347A4D" text-anchor="middle">90 DAYS</text>
+</svg>
